@@ -406,8 +406,8 @@ function render(){
   $("deferBtn").onclick=archiveCurrent;
 
   // 타이머 설정값을 화면에 즉시 반영
-  if(active){
-    showTimer();
+  if(state.timerEnd || state.timerPausedRemaining !== null){
+  showTimer();
   }
 }
 
