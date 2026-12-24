@@ -317,17 +317,100 @@
       }catch{toast("올바른 백업 JSON 파일이 아니에요.");}
     };
   }
-  function render(){
-    document.body.classList.toggle("night",state.night);$("modeBtn").textContent=state.night?"🌙 밤":"☀️ 아침";
-    $("queueCount").textContent=state.queue.length;
-    if(document.activeElement!==$("anchorInput"))$("anchorInput").value=state.anchor;
-    $("mainArea").classList.toggle("hidden",state.night);
-    if(state.night){$("mainArea").classList.remove("hidden");$("mainArea").innerHTML=`<section class="night-panel"><div style="font-size:35px">🌙</div><h2>오늘은 여기까지.</h2><p>내일의 첫 행동은 준비해 두었어요.</p><div style="font-weight:750;font-size:18px;margin:18px 0">${esc(state.nightFirst||"")}</div><button class="btn start" id="wakeBtn" style="width:100%">아침 모드로 돌아가기</button></section>`;$("wakeBtn").onclick=toggleNight;return;}
-    $("mainArea").innerHTML=`<section class="task-card"><div class="tag">지금 할 일 1개</div><div class="task-title">${esc(state.current||"아직 할 일이 없어요.")}</div><div class="hint">${state.current?"완벽하게 말고, 일단 시작해 봐요.":"아래에 할 일을 직접 추가해 주세요."}</div><div class="timer ${state.timerEnd?"":"hidden"}" id="timerDisplay">00:00</div><div class="progress ${state.timerEnd?"":"hidden"}" id="timerProgress"><span id="timerBar"></span></div></section>
-      <section class="actions"><button class="btn done" id="doneBtn" ${state.current?"":"disabled"}>✓ 완료</button><button class="btn start" id="timerBtn" ${state.current?"":"disabled"}>${state.timerEnd?"Ⅱ 일시정지":`⏱ ${state.taskDurations[state.current]||5}분 하기`}</button><button class="btn defer" id="deferBtn" ${state.current?"":"disabled"}>보관함으로 이동</button></section>`;
-    $("doneBtn").onclick=completeTask;$("timerBtn").onclick=openTimerSettings;$("deferBtn").onclick=archiveCurrent;
-    if(timerVisible)showTimer();
+
+function render(){
+  document.body.classList.toggle("night",state.night);
+  $("modeBtn").textContent=state.night?"🌙 밤":"☀️ 아침";
+  $("queueCount").textContent=state.queue.length;
+
+  if(document.activeElement!==$("anchorInput")){
+    $("anchorInput").value=state.anchor;
   }
+
+  $("mainArea").classList.remove("hidden");
+
+  if(state.night){
+    $("mainArea").innerHTML=`
+      <section class="night-panel">
+        <div style="font-size:35px">🌙</div>
+        <h2>오늘은 여기까지.</h2>
+        <p>내일의 첫 행동은 준비해 두었어요.</p>
+        <div style="font-weight:750;font-size:18px;margin:18px 0">
+          ${esc(state.nightFirst||"")}
+        </div>
+        <button class="btn start" id="wakeBtn" style="width:100%">
+          아침 모드로 돌아가기
+        </button>
+      </section>`;
+
+    $("wakeBtn").onclick=toggleNight;
+    return;
+  }
+
+  const running =
+    state.timerEnd !== null &&
+    state.timerEnd !== undefined;
+
+  const paused =
+    state.timerPausedRemaining !== null &&
+    state.timerPausedRemaining !== undefined;
+
+  const active = running || paused;
+
+  $("mainArea").innerHTML=`
+    <section class="task-card">
+      <div class="tag">지금 할 일 1개</div>
+
+      <div class="task-title">
+        ${esc(state.current||"아직 할 일이 없어요.")}
+      </div>
+
+      <div class="hint">
+        ${state.current
+          ?"완벽하게 말고, 일단 시작해 봐요."
+          :"아래에 할 일을 직접 추가해 주세요."}
+      </div>
+
+      <div class="timer ${active?"":"hidden"}" id="timerDisplay">
+        00:00
+      </div>
+
+      <div class="progress ${active?"":"hidden"}" id="timerProgress">
+        <span id="timerBar"></span>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button class="btn done" id="doneBtn"
+        ${state.current?"":"disabled"}>
+        ✓ 완료
+      </button>
+
+      <button class="btn start" id="timerBtn"
+        ${state.current?"":"disabled"}>
+        ${running
+          ?"Ⅱ 일시정지"
+          :paused
+            ?"▶ 이어하기"
+            :`⏱ ${state.taskDurations[state.current]||5}분 하기`}
+      </button>
+
+      <button class="btn defer" id="deferBtn"
+        ${state.current?"":"disabled"}>
+        보관함으로 이동
+      </button>
+    </section>`;
+
+  $("doneBtn").onclick=completeTask;
+  $("timerBtn").onclick=openTimerSettings;
+  $("deferBtn").onclick=archiveCurrent;
+
+  // 타이머 설정값을 화면에 즉시 반영
+  if(active){
+    showTimer();
+  }
+}
+
   function toggleNight(){state.night=!state.night;if(!state.night&&!state.current&&state.nightFirst){state.current=state.nightFirst;state.nightFirst="";}persist();}
   $("dumpForm").addEventListener("submit",e=>{e.preventDefault();const input=$("dumpInput");addTask(input.value);input.value="";});
   $("anchorInput").addEventListener("input",e=>{state.anchor=e.target.value;persist(false);});
