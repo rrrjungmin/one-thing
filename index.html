@@ -65,6 +65,13 @@
     .subtle-link{background:none;border:0;color:var(--sub);font-size:12px;text-decoration:underline;padding:5px}
     .hidden{display:none!important}
     @media(min-height:800px){.main{padding:12px 0}.task-card{min-height:320px}}
+  
+    .extra-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+    .extra-tools button{border:1px solid var(--border);background:var(--card);color:var(--sub);border-radius:12px;padding:9px 11px;font-size:12px}
+    .morning-row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:8px}
+    .morning-row input[type=checkbox]{width:18px;height:18px}
+    .morning-row .field{width:72px;padding:8px;text-align:center}
+    .notice{font-size:11px;color:var(--sub);line-height:1.5}
   </style>
 </head>
 <body>
@@ -85,7 +92,7 @@
   <main class="main" id="mainArea">
     <section class="task-card">
       <div class="tag" id="cardTag">지금 할 일 1개</div>
-      <div class="task-title" id="taskTitle">물 한 잔 마시기</div>
+      <div class="task-title" id="taskTitle">아직 할 일이 없어요.</div>
       <div class="hint" id="taskHint">완벽하게 말고, 일단 시작해 봐요.</div>
       <div class="timer hidden" id="timerDisplay" aria-live="off">05:00</div>
       <div class="progress hidden" id="timerProgress"><span id="timerBar"></span></div>
@@ -101,7 +108,11 @@
     <input id="dumpInput" maxlength="180" placeholder="떠오른 생각·할 일 1줄 던지기" autocomplete="off">
     <button type="submit">던지기</button>
   </form>
-  <div style="text-align:center"><button class="subtle-link" id="morningBtn" type="button">아침 첫 1분 체크 열기</button></div>
+  <div style="text-align:center"><button class="subtle-link" id="morningBtn" type="button">아침 루틴 열기</button></div>
+  <nav class="extra-tools" aria-label="추가 기능">
+    <button id="splitBtn" type="button">작업 쪼개기</button><button id="archiveBtn" type="button">보관 작업</button>
+    <button id="reminderBtn" type="button">예약 알림</button><button id="backupBtn" type="button">백업·복원</button>
+  </nav>
 </div>
 
 <div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -115,110 +126,152 @@
 
 <script>
 (() => {
-  const KEY = "oneThingState_v2";
-  const $ = id => document.getElementById(id);
-  const fresh = () => ({current:"물 한 잔 마시기",queue:[],anchor:"",night:false,nightFirst:"",deferred:[],timerEnd:null,timerTask:null,morningChecks:[]});
+  const KEY="oneThingState_v3", $=id=>document.getElementById(id);
+  const MORNING=["아침 먹기","세안","화장","옷입기","스트레칭"];
+  const fresh=()=>({current:"",queue:[],archive:[],anchor:"",night:false,nightFirst:"",
+    timerEnd:null,timerTask:null,timerDuration:300, morningChecks:[],morningDurations:{},
+    reminders:[],taskDurations:{}});
   let state;
-  try { state = {...fresh(), ...(JSON.parse(localStorage.getItem(KEY)||"{}"))}; } catch { state=fresh(); }
-  if (!Array.isArray(state.queue)) state.queue=[];
-  if (!Array.isArray(state.deferred)) state.deferred=[];
-  let tick = null, toastTimeout = null;
+  try{state={...fresh(),...JSON.parse(localStorage.getItem(KEY)||"{}")};}catch{state=fresh();}
+  for(const k of ["queue","archive","reminders","morningChecks"])if(!Array.isArray(state[k]))state[k]=[];
+  if(!state.taskDurations||typeof state.taskDurations!=="object")state.taskDurations={};
+  if(!state.morningDurations||typeof state.morningDurations!=="object")state.morningDurations={};
+  let tick=null,toastTimeout=null;
 
-  function persist(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast("저장 공간을 확인해 주세요.");} render(); }
-  function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove("show"),2300);}
-  function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-  function openModal(title,desc,bodyHTML,buttons){
-    $("modalTitle").textContent=title;$("modalDesc").textContent=desc||"";$("modalBody").innerHTML=bodyHTML||"";
-    const actions=$("modalActions");actions.innerHTML="";
-    buttons.forEach(b=>{const el=document.createElement("button");el.className="btn "+(b.className||"secondary");el.textContent=b.label;el.type="button";el.addEventListener("click",b.action);actions.appendChild(el);});
+  function persist(doRender=true){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast("저장 공간이 부족해요.");}if(doRender)render();}
+  function toast(m){const el=$("toast");el.textContent=m;el.classList.add("show");clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove("show"),2400);}
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function modal(title,desc,html,buttons){
+    $("modalTitle").textContent=title;$("modalDesc").textContent=desc||"";$("modalBody").innerHTML=html||"";
+    const a=$("modalActions");a.innerHTML="";
+    buttons.forEach(b=>{const el=document.createElement("button");el.className="btn "+(b.cls||"secondary");el.type="button";el.textContent=b.label;el.onclick=b.action;a.appendChild(el);});
     $("modalBg").classList.add("show");
   }
-  function closeModal(){$("modalBg").classList.remove("show");}
+  function close(){ $("modalBg").classList.remove("show"); }
   function stopTimer(){state.timerEnd=null;state.timerTask=null;if(tick){clearInterval(tick);tick=null;}}
-  function nextTask(){stopTimer();state.current=state.queue.shift()||"";persist();}
   function remaining(){return state.timerEnd?Math.max(0,Math.ceil((state.timerEnd-Date.now())/1000)):0;}
-  function timerFinished(){
-    stopTimer();persist();
-    openModal("5분이 끝났어요","여기까지 한 것도 충분해요. 다음 행동을 직접 골라 주세요.",
-      `<div class="hint" style="padding:8px 0">“계속하기”를 선택하면 5분을 다시 시작할 수 있어요.</div>`,
-      [{label:"완료",className:"done",action:()=>{closeModal();toast("잘했어요! 다음 한 가지로 넘어가요.");nextTask();}},
-       {label:"5분 더",className:"start",action:()=>{closeModal();startTimer();}},
-       {label:"보류하기",className:"secondary",action:()=>{closeModal();deferTask();}}]);
+  function showTimer(){const left=remaining(),total=state.timerDuration||300;const d=$("timerDisplay"),p=$("timerProgress"),b=$("timerBar");if(d){d.textContent=`${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}`;p?.classList.remove("hidden");b.style.width=`${Math.min(100,(1-left/total)*100)}%`;}}
+  function finishTimer(){stopTimer();persist();modal("설정한 시간이 끝났어요","여기까지 한 것도 충분해요.",'<p>계속하고 싶다면 다시 타이머를 시작해도 좋아요.</p>',[
+    {label:"완료",cls:"done",action:()=>{close();completeTask();}},
+    {label:"다시 시작",cls:"start",action:()=>{close();startTimer(true);}},
+    {label:"닫기",action:close}
+  ]);}
+  function startTimer(restart=false){
+    if(!state.current){toast("먼저 할 일을 추가해 주세요.");return;}
+    if(state.timerEnd&&!restart){stopTimer();persist();toast("타이머를 멈췄어요.");return;}
+    const mins=Number(state.taskDurations[state.current]||5);
+    state.timerDuration=Math.max(1,mins)*60;state.timerTask=state.current;
+    state.timerEnd=Date.now()+state.timerDuration*1000;persist();
+    tick=setInterval(()=>{if(remaining()<=0)finishTimer();else showTimer();},250);showTimer();
   }
-  function startTimer(){
-    if(!state.current){toast("먼저 할 일을 하나 던져주세요.");return;}
-    if(state.timerEnd){stopTimer();persist();toast("타이머를 멈췄어요.");return;}
-    state.timerTask=state.current;state.timerEnd=Date.now()+300000;persist();
-    tick=setInterval(()=>{if(remaining()<=0){timerFinished();}else{renderTimer();}},250);
-    renderTimer();
+  function completeTask(){if(!state.current)return;stopTimer();state.current=state.queue.shift()||"";persist();toast("완료했어요.");}
+  function addTask(value){const v=value.trim();if(!v)return;if(!state.current){state.current=v;}else state.queue.push(v);persist();toast("할 일을 추가했어요.");}
+  function archiveCurrent(){
+    if(!state.current)return;state.archive.unshift({text:state.current,archivedAt:Date.now()});
+    stopTimer();state.current=state.queue.shift()||"";persist();toast("보관함에 넣었어요.");
   }
-  function renderTimer(){
-    const left=remaining();$("timerDisplay").textContent=`${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}`;
-    $("timerBar").style.width=`${(1-left/300)*100}%`;
+  function openArchive(){
+    const html=state.archive.length?`<div class="queue-list">${state.archive.map((x,i)=>`<div class="queue-item"><div class="qtext">${esc(x.text)}</div><button class="icon-btn" data-restore="${i}" title="메인으로">↗</button><button class="icon-btn" data-remove="${i}" title="삭제">×</button></div>`).join("")}</div>`:'<p>보관된 작업이 없어요.</p>';
+    modal(`보관함 · ${state.archive.length}개`,"다시 하고 싶은 작업을 메인 화면으로 꺼내세요.",html,[{label:"닫기",action:close}]);
+    $("modalBody").querySelectorAll("[data-restore]").forEach(b=>b.onclick=()=>{const i=+b.dataset.restore;const x=state.archive.splice(i,1)[0];if(state.current)state.queue.unshift(state.current);state.current=x.text;stopTimer();persist();close();toast("메인 화면으로 가져왔어요.");});
+    $("modalBody").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{state.archive.splice(+b.dataset.remove,1);persist();openArchive();});
   }
-  function deferTask(){
-    if(!state.current)return;
-    $("modalTitle").textContent="언제, 첫 1분 행동만 정해요";
-    openModal("언제, 첫 1분 행동만 정해요","미완료를 머릿속에 붙잡아 두지 않아도 돼요. 다시 시작할 단서만 남겨요.",
-      `<div class="field-wrap"><label for="whenField">언제 다시 볼까요?</label><input class="field" id="whenField" placeholder="예: 내일 오전 10시" value="내일"></div>
-       <div class="field-wrap" style="margin-top:10px"><label for="stepField">첫 1분 행동</label><input class="field" id="stepField" value="${escapeHTML(state.current)}" maxlength="180"></div>`,
-      [{label:"취소",className:"secondary",action:closeModal},{label:"보관하고 쉬기",className:"start",action:()=>{
-        const when=$("whenField").value.trim()||"내일";const step=$("stepField").value.trim()||state.current;
-        state.deferred.unshift({when,step,created:Date.now()});state.queue.push(`${when} · ${step}`);
-        closeModal();nextTask();toast("저장했어요. 이제 죄책감 없이 쉬세요.");
+  function openQueue(){
+    const html=state.queue.length?`<div class="queue-list">${state.queue.map((x,i)=>`<div class="queue-item"><div class="qtext">${esc(x)}</div><button class="icon-btn" data-pick="${i}">↗</button><button class="icon-btn" data-del="${i}">×</button></div>`).join("")}</div>`:'<p>대기 중인 작업이 없어요.</p>';
+    modal(`대기 목록 · ${state.queue.length}개`,"지금 할 일은 하나씩만 표시돼요.",html,[{label:"닫기",action:close}]);
+    $("modalBody").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const i=+b.dataset.pick;const chosen=state.queue.splice(i,1)[0];if(state.current)state.queue.unshift(state.current);state.current=chosen;stopTimer();persist();close();});
+    $("modalBody").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{state.queue.splice(+b.dataset.del,1);persist();openQueue();});
+  }
+  function splitTask(){
+    if(!state.current){toast("먼저 쪼갤 작업을 메인에 올려주세요.");return;}
+    modal("작업 쪼개기","큰 작업을 바로 시작할 수 있는 작은 행동으로 나눠 적어주세요.",
+      `<p class="notice">한 줄에 행동 하나씩 입력하면 돼요.</p><textarea class="field" id="splitInput" rows="6" placeholder="예: 노트북 켜기&#10;자료 파일 열기&#10;첫 문단 읽기">${esc(state.current)}</textarea>`,
+      [{label:"취소",action:close},{label:"작은 작업으로 나누기",cls:"start",action:()=>{
+        const parts=$("splitInput").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+        if(!parts.length){toast("작업을 한 줄 이상 입력해 주세요.");return;}
+        state.current=parts.shift();state.queue.unshift(...parts);stopTimer();persist();close();toast("작은 행동으로 나눴어요.");
       }}]);
   }
-  function addToQueue(value){
-    if(!value.trim())return;
-    const val=value.trim();
-    if(!state.current||state.night){if(state.current)state.queue.unshift(state.current);state.current=val;}
-    else state.queue.push(val);
-    persist();toast("보관함에 안전하게 넣었어요.");
+  function morning(){
+    const html=`<div class="queue-list">${MORNING.map((x,i)=>`<div class="queue-item morning-row"><input type="checkbox" data-mcheck="${i}" ${state.morningChecks.includes(i)?"checked":""}><span class="qtext">${x}</span><input class="field" type="number" min="1" max="180" data-min="${i}" value="${Number(state.morningDurations[i]||5)}" aria-label="${x} 시간(분)"><small>분</small></div>`).join("")}</div><p class="notice">각 행동의 시간을 분 단위로 설정할 수 있어요. 체크한 행동은 저장돼요.</p>`;
+    modal("아침 루틴","아침 먹기 · 세안 · 화장 · 옷입기 · 스트레칭",html,[
+      {label:"닫기",action:close},
+      {label:"저장",cls:"start",action:()=>{
+        state.morningChecks=[...$("modalBody").querySelectorAll("[data-mcheck]:checked")].map(x=>+x.dataset.mcheck);
+        $("modalBody").querySelectorAll("[data-min]").forEach(x=>state.morningDurations[x.dataset.min]=Math.max(1,Math.min(180,Number(x.value)||5)));
+        persist();close();toast("아침 루틴을 저장했어요.");
+      }},
+      {label:"선택한 행동 시작",cls:"done",action:()=>{
+        const checks=[...$("modalBody").querySelectorAll("[data-mcheck]:checked")];
+        $("modalBody").querySelectorAll("[data-min]").forEach(x=>state.morningDurations[x.dataset.min]=Math.max(1,Math.min(180,Number(x.value)||5)));
+        state.morningChecks=checks.map(x=>+x.dataset.mcheck);
+        const i=state.morningChecks[0];if(i===undefined){toast("시작할 행동을 체크해 주세요.");return;}
+        const item=MORNING[i];if(state.current)state.queue.unshift(state.current);
+        state.current=item;state.taskDurations[item]=state.morningDurations[i];stopTimer();persist();close();toast(`${item}을(를) 시작해요.`);
+      }}
+    ]);
   }
-  function showQueue(){
-    const list=state.queue.length?`<div class="queue-list">${state.queue.map((item,i)=>`<div class="queue-item"><div class="qtext">${escapeHTML(item)}</div><button class="icon-btn" data-up="${i}" aria-label="맨 앞으로">↑</button><button class="icon-btn" data-del="${i}" aria-label="삭제">×</button></div>`).join("")}</div>`:`<div class="empty">아직 보관된 일이 없어요.<br>생각이 떠오르면 아래에 가볍게 던져주세요.</div>`;
-    openModal(`보관함 · ${state.queue.length}개`,"지금 당장 처리하지 않아도 괜찮아요.",list,[{label:"닫기",className:"secondary",action:closeModal}]);
-    $("modalBody").querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[state.queue[i-1],state.queue[i]]=[state.queue[i],state.queue[i-1]];persist();showQueue();}});
-    $("modalBody").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{state.queue.splice(+b.dataset.del,1);persist();showQueue();});
+  function scheduleReminder(){
+    modal("예약 알림","날짜와 시간이 되면 이 기기에서 작업을 다시 제안해요. 알림 권한이 필요합니다.",
+      `<div class="field-wrap"><label>다시 제안할 작업</label><input class="field" id="remTask" maxlength="180" value="${esc(state.current)}" placeholder="작업 이름"></div>
+       <div class="field-wrap"><label>날짜와 시간</label><input class="field" id="remDate" type="datetime-local"></div>
+       <p class="notice">브라우저/기기 설정에 따라 앱이 완전히 종료된 동안에는 알림이 전달되지 않을 수 있어요.</p>`,
+      [{label:"취소",action:close},{label:"알림 예약",cls:"start",action:async()=>{
+        const task=$("remTask").value.trim(),at=new Date($("remDate").value).getTime();
+        if(!task||!at||at<=Date.now()){toast("작업과 미래의 날짜·시간을 입력해 주세요.");return;}
+        if("Notification" in window && Notification.permission==="default"){try{await Notification.requestPermission();}catch{}}
+        state.reminders.push({task,at,id:Date.now()});persist();close();toast("예약했어요.");
+        checkReminders();
+      }}]);
   }
-  function morningCheck(){
-    const items=["물 한 잔 마시기","커튼 열기 또는 불 켜기","화장실 다녀오기","오늘 필요한 물건 하나 챙기기"];
-    const checks=state.morningChecks;
-    const html=`<div class="queue-list">${items.map((x,i)=>`<label class="queue-item"><input type="checkbox" data-check="${i}" ${checks.includes(i)?"checked":""}><span class="qtext">${x}</span></label>`).join("")}</div><p style="margin-top:10px">전부 할 필요 없어요. 하나만 골라도 충분해요.</p>`;
-    openModal("아침 첫 1분 체크","생각보다 몸을 먼저 깨워봐요.",html,[{label:"닫기",className:"secondary",action:closeModal},{label:"체크 저장",className:"start",action:()=>{state.morningChecks=[...$("modalBody").querySelectorAll("[data-check]:checked")].map(x=>+x.dataset.check);persist();closeModal();toast("아침 체크를 저장했어요.");}}]);
+  function checkReminders(){
+    const now=Date.now(),due=state.reminders.filter(r=>r.at<=now);
+    if(!due.length)return;
+    state.reminders=state.reminders.filter(r=>r.at>now);
+    due.forEach(r=>{if("Notification" in window&&Notification.permission==="granted"){try{new Notification("지금 1개",{body:`다시 해볼까요? ${r.task}`});}catch{}}if(!state.current)state.current=r.task;else state.queue.push(r.task);});
+    persist();toast("예약한 작업을 다시 제안했어요.");
   }
-  function toggleNight(){
-    if(!state.night){
-      openModal("오늘을 마무리해요","내일 다시 시작할 첫 행동 한 줄만 남겨두세요.",
-        `<div class="field-wrap"><label for="nightField">내일 첫 행동</label><input class="field" id="nightField" maxlength="180" placeholder="예: 보고서 파일 열기" value="${escapeHTML(state.nightFirst||state.current||"")}"></div>`,
-        [{label:"취소",className:"secondary",action:closeModal},{label:"저장하고 종료",className:"start",action:()=>{state.nightFirst=$("nightField").value.trim();if(state.current){state.queue.unshift(state.current);state.current="";}state.night=true;stopTimer();closeModal();persist();toast("오늘은 여기까지. 편히 쉬세요.");}}]);
-    }else{state.night=false;if(!state.current&&state.nightFirst){state.current=state.nightFirst;state.nightFirst="";}persist();}
+  function backup(){
+    modal("백업 및 복원","현재 작업, 대기 목록, 보관함, 루틴과 타이머 상태를 JSON으로 저장하거나 복구할 수 있어요.",
+      `<button class="btn secondary" id="exportBtn" style="width:100%">JSON 파일로 백업하기</button>
+       <div class="field-wrap"><label>백업 JSON 파일 선택</label><input class="field" id="importFile" type="file" accept=".json,application/json"></div>
+       <p class="notice">복원하면 현재 데이터가 백업 파일의 내용으로 바뀝니다.</p>`,
+      [{label:"닫기",action:close}]);
+    $("exportBtn").onclick=()=>{
+      const blob=new Blob([JSON.stringify({...state,backupVersion:1,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`지금1개-백업-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);toast("백업 파일을 만들었어요.");
+    };
+    $("importFile").onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      try{const data=JSON.parse(await file.text());if(!data||typeof data!=="object"||!Array.isArray(data.queue)||!Array.isArray(data.archive))throw Error();
+        state={...fresh(),...data};delete state.backupVersion;delete state.exportedAt;
+        persist();close();toast("백업 데이터를 복원했어요.");
+      }catch{toast("올바른 백업 JSON 파일이 아니에요.");}
+    };
   }
   function render(){
-    document.body.classList.toggle("night",state.night);
-    $("modeBtn").textContent=state.night?"🌙 밤":"☀️ 아침";
+    document.body.classList.toggle("night",state.night);$("modeBtn").textContent=state.night?"🌙 밤":"☀️ 아침";
     $("queueCount").textContent=state.queue.length;
     if(document.activeElement!==$("anchorInput"))$("anchorInput").value=state.anchor;
     $("mainArea").classList.toggle("hidden",state.night);
-    if(state.night){
-      $("mainArea").classList.remove("hidden");
-      $("mainArea").innerHTML=`<section class="night-panel"><div style="font-size:35px;margin-bottom:12px">🌙</div><h2>오늘은 여기까지.</h2><p>내일의 첫 행동은 준비해 두었어요.</p><div style="font-weight:750;font-size:18px;line-height:1.5;margin:18px 0">${escapeHTML(state.nightFirst||"내일 아침, 작은 행동 하나부터.")}</div><button class="btn start" id="wakeBtn" style="width:100%">아침 모드로 돌아가기</button></section>`;
-      $("wakeBtn").onclick=toggleNight;return;
-    }
-    $("mainArea").innerHTML=`<section class="task-card"><div class="tag" id="cardTag">지금 할 일 1개</div><div class="task-title" id="taskTitle">${escapeHTML(state.current||"비어 있어요. 잠깐 쉬어도 괜찮아요.")}</div><div class="hint">${state.current?"완벽하게 말고, 일단 시작해 봐요.":"아래에 생각 하나를 던지면 여기 표시할게요."}</div><div class="timer ${state.timerEnd?"":"hidden"}" id="timerDisplay">05:00</div><div class="progress ${state.timerEnd?"":"hidden"}" id="timerProgress"><span id="timerBar"></span></div></section>
-    <section class="actions" id="actions"><button class="btn done" id="doneBtn" ${state.current?"":"disabled"}>✓ 완료</button><button class="btn start" id="timerBtn" ${state.current?"":"disabled"}>${state.timerEnd?"Ⅱ 일시정지":"⏱ 5분만 하기"}</button><button class="btn defer" id="deferBtn" ${state.current?"":"disabled"}>💤 내일로 넘기기 · 뇌 끄기</button></section>`;
-    $("doneBtn").onclick=()=>{if(state.current){toast("완료! 다음 한 가지만 볼게요.");nextTask();}};
-    $("timerBtn").onclick=startTimer;
-    $("deferBtn").onclick=deferTask;
-    if(state.timerEnd)renderTimer();
+    if(state.night){$("mainArea").classList.remove("hidden");$("mainArea").innerHTML=`<section class="night-panel"><div style="font-size:35px">🌙</div><h2>오늘은 여기까지.</h2><p>내일의 첫 행동은 준비해 두었어요.</p><div style="font-weight:750;font-size:18px;margin:18px 0">${esc(state.nightFirst||"")}</div><button class="btn start" id="wakeBtn" style="width:100%">아침 모드로 돌아가기</button></section>`;$("wakeBtn").onclick=toggleNight;return;}
+    $("mainArea").innerHTML=`<section class="task-card"><div class="tag">지금 할 일 1개</div><div class="task-title">${esc(state.current||"아직 할 일이 없어요.")}</div><div class="hint">${state.current?"완벽하게 말고, 일단 시작해 봐요.":"아래에 할 일을 직접 추가해 주세요."}</div><div class="timer ${state.timerEnd?"":"hidden"}" id="timerDisplay">00:00</div><div class="progress ${state.timerEnd?"":"hidden"}" id="timerProgress"><span id="timerBar"></span></div></section>
+      <section class="actions"><button class="btn done" id="doneBtn" ${state.current?"":"disabled"}>✓ 완료</button><button class="btn start" id="timerBtn" ${state.current?"":"disabled"}>${state.timerEnd?"Ⅱ 일시정지":`⏱ ${state.taskDurations[state.current]||5}분 하기`}</button><button class="btn defer" id="deferBtn" ${state.current?"":"disabled"}>보관함으로 이동</button></section>`;
+    $("doneBtn").onclick=completeTask;$("timerBtn").onclick=()=>startTimer();$("deferBtn").onclick=archiveCurrent;
+    if(state.timerEnd)showTimer();
   }
-  $("anchorInput").addEventListener("input",e=>{state.anchor=e.target.value;try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}});
-  $("dumpForm").addEventListener("submit",e=>{e.preventDefault();const input=$("dumpInput");if(input.value.trim()){addToQueue(input.value);input.value="";}});
-  $("modeBtn").onclick=toggleNight;$("queueBtn").onclick=showQueue;$("morningBtn").onclick=morningCheck;
-  $("modalBg").addEventListener("click",e=>{if(e.target===$("modalBg"))closeModal();});
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.timerEnd){if(remaining()<=0)timerFinished();else{if(tick)clearInterval(tick);tick=setInterval(()=>{if(remaining()<=0)timerFinished();else renderTimer();},250);renderTimer();}}});
-  if(state.timerEnd){if(remaining()<=0){state.timerEnd=null;state.timerTask=null;persist();setTimeout(timerFinished,0);}else{tick=setInterval(()=>{if(remaining()<=0)timerFinished();else renderTimer();},250);}}
-  render();
+  function toggleNight(){state.night=!state.night;if(!state.night&&!state.current&&state.nightFirst){state.current=state.nightFirst;state.nightFirst="";}persist();}
+  $("dumpForm").addEventListener("submit",e=>{e.preventDefault();const input=$("dumpInput");addTask(input.value);input.value="";});
+  $("anchorInput").addEventListener("input",e=>{state.anchor=e.target.value;persist(false);});
+  $("modeBtn").onclick=toggleNight;$("queueBtn").onclick=openQueue;$("morningBtn").onclick=morning;
+  $("splitBtn").onclick=splitTask;$("archiveBtn").onclick=openArchive;$("reminderBtn").onclick=scheduleReminder;$("backupBtn").onclick=backup;
+  $("modalBg").addEventListener("click",e=>{if(e.target===$("modalBg"))close();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkReminders();if(state.timerEnd){if(remaining()<=0)finishTimer();else{if(tick)clearInterval(tick);tick=setInterval(()=>{if(remaining()<=0)finishTimer();else showTimer();},250);showTimer();}}}});
+  // 이전 버전의 고정 기본 작업을 제거하고, 남아 있는 타이머/상태는 복구
+  if(state.current==="물 한 잔 마시기" && !state.timerEnd)state.current="";
+  if(state.timerEnd){if(remaining()<=0){state.timerEnd=null;state.timerTask=null;persist(false);setTimeout(finishTimer,0);}else tick=setInterval(()=>{if(remaining()<=0)finishTimer();else showTimer();},250);}
+  render();checkReminders();
+  setInterval(checkReminders,15000);
   if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 })();
 </script>
