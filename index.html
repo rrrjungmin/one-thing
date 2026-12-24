@@ -12,8 +12,8 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>지금 1개</title>
   <style>
-    :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--text:#242424;--sub:#77736e;--accent:#5478d8;--accent-soft:#edf1ff;--green:#269b75;--border:#e8e5df;--shadow:0 8px 28px rgba(45,39,29,.06);--danger:#b65b55}
-    body.night{color-scheme:dark;--bg:#141519;--card:#202229;--text:#f0f0f2;--sub:#aaaab3;--accent:#9aaeff;--accent-soft:#292f43;--green:#56bd98;--border:#343741;--shadow:0 8px 28px rgba(0,0,0,.18);--danger:#ef928a}
+    :root{color-scheme:light;--bg:#f5f6fa;--card:#ffffff;--text:#202333;--sub:#85899a;--accent:#5268d8;--accent-soft:#eef0ff;--green:#258b70;--border:#e7e9f0;--shadow:none;--danger:#c45d67}
+    body.night{color-scheme:dark;--bg:#171923;--card:#222633;--text:#f3f4fa;--sub:#a1a6b8;--accent:#a5b2ff;--accent-soft:#303650;--green:#55b99a;--border:#363b4b;--shadow:none;--danger:#f08b96}
     *{box-sizing:border-box}
     html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
     body{min-height:100dvh;transition:background .2s,color .2s}
@@ -72,6 +72,55 @@
     .morning-row input[type=checkbox]{width:18px;height:18px}
     .morning-row .field{width:72px;padding:8px;text-align:center}
     .notice{font-size:11px;color:var(--sub);line-height:1.5}
+  
+    /* Visual refresh: crisp surfaces, generous spacing, absolutely no shadows */
+    *,*::before,*::after{box-shadow:none!important;text-shadow:none!important}
+    body{letter-spacing:-.2px}
+    .app{max-width:500px;padding-left:20px;padding-right:20px;gap:17px}
+    .topbar{padding:7px 1px 3px}
+    .brand{font-size:16px;letter-spacing:-.55px}
+    .brand span{font-size:12px}
+    .pill{border:1px solid var(--border);border-radius:13px;padding:9px 11px;font-size:12px;background:var(--card)}
+    .anchor{border-radius:17px;padding:14px 15px;background:var(--card)}
+    .eyebrow{font-size:11px;letter-spacing:.15px;margin-bottom:8px}
+    .anchor input{font-size:15px;line-height:1.5}
+    .main{gap:12px;min-height:340px}
+    .task-card{border:1px solid var(--border);border-radius:27px;padding:34px 23px;min-height:285px;gap:16px;background:var(--card)}
+    .tag{background:var(--accent-soft);border-radius:999px;padding:7px 11px;font-size:11px;letter-spacing:.1px}
+    .task-title{font-size:clamp(25px,7vw,32px);line-height:1.35;letter-spacing:-1.05px;max-width:100%}
+    .hint{font-size:13px;line-height:1.65;max-width:270px}
+    .timer{font-size:48px;letter-spacing:-1.8px;font-weight:750}
+    .progress{width:min(220px,78%);height:6px;background:var(--accent-soft)}
+    .progress span{border-radius:99px}
+    .actions{gap:9px}
+    .btn{border-radius:15px;min-height:54px;padding:15px 12px;font-size:14px;letter-spacing:-.25px;transition:filter .15s,transform .15s}
+    .btn:active,.pill:active{transform:scale(.985);filter:brightness(.97)}
+    .done{background:#e8f5ef;color:#20795f}
+    body.night .done{background:#263f3a;color:#8de0bf}
+    .start{background:var(--accent);color:white}
+    .defer{background:var(--card);border:1px solid var(--border);color:var(--sub)}
+    .dump{border:1px solid var(--border);border-radius:17px;padding:7px 7px 7px 15px;background:var(--card)}
+    .dump input{font-size:14px;padding:8px 0}
+    .dump button{border-radius:12px;background:var(--accent);color:white;padding:11px 16px;font-size:13px}
+    .subtle-link{font-size:12px;color:var(--accent);text-decoration:none;padding:7px 10px}
+    .extra-tools{gap:8px;padding:2px 0 5px}
+    .extra-tools button{border-radius:12px;padding:10px 12px;background:transparent;border-color:var(--border);font-size:11px;color:var(--sub)}
+    .extra-tools button:active{background:var(--accent-soft);color:var(--accent)}
+    .modal-bg{align-items:flex-end;background:rgba(25,29,43,.38);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+    .modal{border:1px solid var(--border);border-radius:25px;padding:23px 19px 18px;gap:15px;max-height:88dvh}
+    .modal h2{font-size:20px;letter-spacing:-.65px}
+    .modal p{font-size:13px;line-height:1.65}
+    .field{border-radius:13px;padding:13px 14px}
+    .field:focus{border-color:var(--accent);outline:3px solid var(--accent-soft)}
+    .queue-list{gap:7px}
+    .queue-item{border-radius:14px;padding:12px 13px}
+    .queue-item .qtext{font-size:13px}
+    .icon-btn{border-radius:9px}
+    .toast{border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:11px 15px}
+    .night-panel{border-radius:25px;padding:30px 22px}
+    @media(min-height:800px){.main{padding:8px 0}.task-card{min-height:330px}}
+    @media(max-width:360px){.app{padding-left:14px;padding-right:14px}.brand span{display:none}.extra-tools button{padding:9px 10px}}
+
   </style>
 </head>
 <body>
