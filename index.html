@@ -217,12 +217,36 @@
     tick=setInterval(()=>{if(remaining()<=0)finishTimer();else showTimer();},250);showTimer();
   }
   function startTimer(minutes){
-    if(!state.current){toast("먼저 할 일을 추가해 주세요.");return;}
-    const mins=Math.max(1,Math.min(180,Number(minutes)||5));
-    state.taskDurations[state.current]=mins;state.timerDuration=mins*60;state.timerTask=state.current;
-    state.timerPausedRemaining=null;state.timerEnd=Date.now()+state.timerDuration*1000;persist();
-    tick=setInterval(()=>{if(remaining()<=0)finishTimer();else showTimer();},250);showTimer();
+  if(!state.current){
+    toast("먼저 할 일을 추가해 주세요.");
+    return;
   }
+
+  const mins=Math.max(1,Math.min(180,Number(minutes)||5));
+
+  state.taskDurations[state.current]=mins;
+  state.timerDuration=mins*60;
+  state.timerTask=state.current;
+  state.timerPausedRemaining=null;
+  state.timerEnd=Date.now()+state.timerDuration*1000;
+
+  if(tick){
+    clearInterval(tick);
+    tick=null;
+  }
+
+  // 화면 갱신보다 먼저 타이머 실행
+  tick=setInterval(()=>{
+    if(remaining()<=0){
+      finishTimer();
+    }else{
+      showTimer();
+    }
+  },250);
+
+  persist();
+  showTimer();
+}
   function openTimerSettings(){
     if(!state.current){toast("먼저 할 일을 추가해 주세요.");return;}
     if(state.timerEnd){pauseTimer();return;}
