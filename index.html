@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="지금 1개">
+  <meta name="description" content="지금 할 일 하나에 집중하는 작고 다정한 ADHD 보조 도구">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>지금 1개</title>
+  <style>
+    :root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--text:#242424;--sub:#77736e;--accent:#5478d8;--accent-soft:#edf1ff;--green:#269b75;--border:#e8e5df;--shadow:0 8px 28px rgba(45,39,29,.06);--danger:#b65b55}
+    body.night{color-scheme:dark;--bg:#141519;--card:#202229;--text:#f0f0f2;--sub:#aaaab3;--accent:#9aaeff;--accent-soft:#292f43;--green:#56bd98;--border:#343741;--shadow:0 8px 28px rgba(0,0,0,.18);--danger:#ef928a}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+    body{min-height:100dvh;transition:background .2s,color .2s}
+    button,input{font:inherit}
+    button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .app{width:min(100%,520px);min-height:100dvh;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 17px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .brand{font-size:15px;font-weight:800;letter-spacing:-.4px}
+    .top-actions{display:flex;align-items:center;gap:8px}
+    .pill{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:9px 13px;font-size:13px;font-weight:650}
+    .pill:active,.btn:active{transform:scale(.98)}
+    .anchor{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:11px 13px;box-shadow:var(--shadow)}
+    .eyebrow{display:block;color:var(--sub);font-size:11px;font-weight:700;margin-bottom:5px}
+    .anchor input,.dump input,.field{width:100%;border:0;outline:0;background:transparent;color:var(--text);font-size:15px;min-width:0}
+    input::placeholder{color:var(--sub);opacity:.72}
+    .main{flex:1;min-height:300px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+    .task-card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:28px 20px;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;box-shadow:var(--shadow)}
+    .tag{font-size:12px;font-weight:750;color:var(--accent);letter-spacing:.1px}
+    .task-title{font-size:clamp(23px,6vw,29px);font-weight:800;line-height:1.42;letter-spacing:-.8px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .hint{font-size:13px;color:var(--sub);line-height:1.5}
+    .timer{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent);letter-spacing:1px}
+    .progress{width:min(190px,75%);height:5px;background:var(--border);border-radius:99px;overflow:hidden}
+    .progress span{height:100%;display:block;background:var(--accent);width:0%;transition:width .3s}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .btn{border:0;border-radius:14px;padding:15px 12px;font-size:15px;font-weight:750;min-height:52px}
+    .done{background:var(--green);color:#fff}.start{background:var(--accent);color:#fff}
+    .defer{grid-column:1/-1;background:var(--card);color:var(--text);border:1px solid var(--border)}
+    .secondary{background:var(--accent-soft);color:var(--accent)}
+    .dump{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:15px;padding:8px 8px 8px 13px;box-shadow:var(--shadow)}
+    .dump input{flex:1}
+    .dump button{border:0;border-radius:11px;background:var(--text);color:var(--bg);padding:10px 14px;font-size:13px;font-weight:750;white-space:nowrap}
+    .empty{font-size:14px;color:var(--sub);line-height:1.6}
+    .night-panel{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:24px 20px;text-align:center;box-shadow:var(--shadow)}
+    .night-panel h2{font-size:22px;margin:0 0 10px}.night-panel p{color:var(--sub);font-size:14px;line-height:1.6}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.48);display:none;align-items:flex-end;justify-content:center;padding:14px 14px calc(14px + env(safe-area-inset-bottom));z-index:5}
+    .modal-bg.show{display:flex}
+    .modal{width:min(100%,480px);background:var(--card);color:var(--text);border-radius:22px;padding:21px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 70px rgba(0,0,0,.25);max-height:85dvh;overflow:auto}
+    .modal h2{font-size:19px;margin:0;letter-spacing:-.4px}.modal p{margin:0;color:var(--sub);font-size:13px;line-height:1.55}
+    .field-wrap{display:flex;flex-direction:column;gap:6px}.field-wrap label{font-size:12px;color:var(--sub);font-weight:700}
+    .field{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;font-size:15px}
+    .modal-actions{display:flex;gap:8px;margin-top:3px}.modal-actions>*{flex:1}
+    .queue-list{display:flex;flex-direction:column;gap:8px}
+    .queue-item{display:flex;gap:8px;align-items:center;padding:11px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+    .queue-item .qtext{flex:1;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+    .queue-item small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
+    .icon-btn{border:0;background:transparent;color:var(--sub);padding:7px;font-size:17px}
+    .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,12px);opacity:0;pointer-events:none;background:#25262b;color:white;padding:11px 16px;border-radius:999px;font-size:13px;white-space:nowrap;z-index:9;transition:.2s}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+    .subtle-link{background:none;border:0;color:var(--sub);font-size:12px;text-decoration:underline;padding:5px}
+    .hidden{display:none!important}
+    @media(min-height:800px){.main{padding:12px 0}.task-card{min-height:320px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">지금 1개 <span style="color:var(--sub);font-weight:500">· 하나씩이면 충분해요</span></div>
+    <div class="top-actions">
+      <button class="pill" id="modeBtn" type="button">☀️ 아침</button>
+      <button class="pill" id="queueBtn" type="button">보관함 <b id="queueCount">0</b></button>
+    </div>
+  </header>
+
+  <section class="anchor">
+    <label class="eyebrow" for="anchorInput">⚓ 지금 하려던 것</label>
+    <input id="anchorInput" maxlength="100" placeholder="예: 강아지 영상 보러 유튜브 켬" autocomplete="off">
+  </section>
+
+  <main class="main" id="mainArea">
+    <section class="task-card">
+      <div class="tag" id="cardTag">지금 할 일 1개</div>
+      <div class="task-title" id="taskTitle">물 한 잔 마시기</div>
+      <div class="hint" id="taskHint">완벽하게 말고, 일단 시작해 봐요.</div>
+      <div class="timer hidden" id="timerDisplay" aria-live="off">05:00</div>
+      <div class="progress hidden" id="timerProgress"><span id="timerBar"></span></div>
+    </section>
+    <section class="actions" id="actions">
+      <button class="btn done" id="doneBtn">✓ 완료</button>
+      <button class="btn start" id="timerBtn">⏱ 5분만 하기</button>
+      <button class="btn defer" id="deferBtn">💤 내일로 넘기기 · 뇌 끄기</button>
+    </section>
+  </main>
+
+  <form class="dump" id="dumpForm">
+    <input id="dumpInput" maxlength="180" placeholder="떠오른 생각·할 일 1줄 던지기" autocomplete="off">
+    <button type="submit">던지기</button>
+  </form>
+  <div style="text-align:center"><button class="subtle-link" id="morningBtn" type="button">아침 첫 1분 체크 열기</button></div>
+</div>
+
+<div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <section class="modal">
+    <h2 id="modalTitle"></h2><p id="modalDesc"></p>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const KEY = "oneThingState_v2";
+  const $ = id => document.getElementById(id);
+  const fresh = () => ({current:"물 한 잔 마시기",queue:[],anchor:"",night:false,nightFirst:"",deferred:[],timerEnd:null,timerTask:null,morningChecks:[]});
+  let state;
+  try { state = {...fresh(), ...(JSON.parse(localStorage.getItem(KEY)||"{}"))}; } catch { state=fresh(); }
+  if (!Array.isArray(state.queue)) state.queue=[];
+  if (!Array.isArray(state.deferred)) state.deferred=[];
+  let tick = null, toastTimeout = null;
+
+  function persist(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){toast("저장 공간을 확인해 주세요.");} render(); }
+  function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove("show"),2300);}
+  function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function openModal(title,desc,bodyHTML,buttons){
+    $("modalTitle").textContent=title;$("modalDesc").textContent=desc||"";$("modalBody").innerHTML=bodyHTML||"";
+    const actions=$("modalActions");actions.innerHTML="";
+    buttons.forEach(b=>{const el=document.createElement("button");el.className="btn "+(b.className||"secondary");el.textContent=b.label;el.type="button";el.addEventListener("click",b.action);actions.appendChild(el);});
+    $("modalBg").classList.add("show");
+  }
+  function closeModal(){$("modalBg").classList.remove("show");}
+  function stopTimer(){state.timerEnd=null;state.timerTask=null;if(tick){clearInterval(tick);tick=null;}}
+  function nextTask(){stopTimer();state.current=state.queue.shift()||"";persist();}
+  function remaining(){return state.timerEnd?Math.max(0,Math.ceil((state.timerEnd-Date.now())/1000)):0;}
+  function timerFinished(){
+    stopTimer();persist();
+    openModal("5분이 끝났어요","여기까지 한 것도 충분해요. 다음 행동을 직접 골라 주세요.",
+      `<div class="hint" style="padding:8px 0">“계속하기”를 선택하면 5분을 다시 시작할 수 있어요.</div>`,
+      [{label:"완료",className:"done",action:()=>{closeModal();toast("잘했어요! 다음 한 가지로 넘어가요.");nextTask();}},
+       {label:"5분 더",className:"start",action:()=>{closeModal();startTimer();}},
+       {label:"보류하기",className:"secondary",action:()=>{closeModal();deferTask();}}]);
+  }
+  function startTimer(){
+    if(!state.current){toast("먼저 할 일을 하나 던져주세요.");return;}
+    if(state.timerEnd){stopTimer();persist();toast("타이머를 멈췄어요.");return;}
+    state.timerTask=state.current;state.timerEnd=Date.now()+300000;persist();
+    tick=setInterval(()=>{if(remaining()<=0){timerFinished();}else{renderTimer();}},250);
+    renderTimer();
+  }
+  function renderTimer(){
+    const left=remaining();$("timerDisplay").textContent=`${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}`;
+    $("timerBar").style.width=`${(1-left/300)*100}%`;
+  }
+  function deferTask(){
+    if(!state.current)return;
+    $("modalTitle").textContent="언제, 첫 1분 행동만 정해요";
+    openModal("언제, 첫 1분 행동만 정해요","미완료를 머릿속에 붙잡아 두지 않아도 돼요. 다시 시작할 단서만 남겨요.",
+      `<div class="field-wrap"><label for="whenField">언제 다시 볼까요?</label><input class="field" id="whenField" placeholder="예: 내일 오전 10시" value="내일"></div>
+       <div class="field-wrap" style="margin-top:10px"><label for="stepField">첫 1분 행동</label><input class="field" id="stepField" value="${escapeHTML(state.current)}" maxlength="180"></div>`,
+      [{label:"취소",className:"secondary",action:closeModal},{label:"보관하고 쉬기",className:"start",action:()=>{
+        const when=$("whenField").value.trim()||"내일";const step=$("stepField").value.trim()||state.current;
+        state.deferred.unshift({when,step,created:Date.now()});state.queue.push(`${when} · ${step}`);
+        closeModal();nextTask();toast("저장했어요. 이제 죄책감 없이 쉬세요.");
+      }}]);
+  }
+  function addToQueue(value){
+    if(!value.trim())return;
+    const val=value.trim();
+    if(!state.current||state.night){if(state.current)state.queue.unshift(state.current);state.current=val;}
+    else state.queue.push(val);
+    persist();toast("보관함에 안전하게 넣었어요.");
+  }
+  function showQueue(){
+    const list=state.queue.length?`<div class="queue-list">${state.queue.map((item,i)=>`<div class="queue-item"><div class="qtext">${escapeHTML(item)}</div><button class="icon-btn" data-up="${i}" aria-label="맨 앞으로">↑</button><button class="icon-btn" data-del="${i}" aria-label="삭제">×</button></div>`).join("")}</div>`:`<div class="empty">아직 보관된 일이 없어요.<br>생각이 떠오르면 아래에 가볍게 던져주세요.</div>`;
+    openModal(`보관함 · ${state.queue.length}개`,"지금 당장 처리하지 않아도 괜찮아요.",list,[{label:"닫기",className:"secondary",action:closeModal}]);
+    $("modalBody").querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.up;if(i>0){[state.queue[i-1],state.queue[i]]=[state.queue[i],state.queue[i-1]];persist();showQueue();}});
+    $("modalBody").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{state.queue.splice(+b.dataset.del,1);persist();showQueue();});
+  }
+  function morningCheck(){
+    const items=["물 한 잔 마시기","커튼 열기 또는 불 켜기","화장실 다녀오기","오늘 필요한 물건 하나 챙기기"];
+    const checks=state.morningChecks;
+    const html=`<div class="queue-list">${items.map((x,i)=>`<label class="queue-item"><input type="checkbox" data-check="${i}" ${checks.includes(i)?"checked":""}><span class="qtext">${x}</span></label>`).join("")}</div><p style="margin-top:10px">전부 할 필요 없어요. 하나만 골라도 충분해요.</p>`;
+    openModal("아침 첫 1분 체크","생각보다 몸을 먼저 깨워봐요.",html,[{label:"닫기",className:"secondary",action:closeModal},{label:"체크 저장",className:"start",action:()=>{state.morningChecks=[...$("modalBody").querySelectorAll("[data-check]:checked")].map(x=>+x.dataset.check);persist();closeModal();toast("아침 체크를 저장했어요.");}}]);
+  }
+  function toggleNight(){
+    if(!state.night){
+      openModal("오늘을 마무리해요","내일 다시 시작할 첫 행동 한 줄만 남겨두세요.",
+        `<div class="field-wrap"><label for="nightField">내일 첫 행동</label><input class="field" id="nightField" maxlength="180" placeholder="예: 보고서 파일 열기" value="${escapeHTML(state.nightFirst||state.current||"")}"></div>`,
+        [{label:"취소",className:"secondary",action:closeModal},{label:"저장하고 종료",className:"start",action:()=>{state.nightFirst=$("nightField").value.trim();if(state.current){state.queue.unshift(state.current);state.current="";}state.night=true;stopTimer();closeModal();persist();toast("오늘은 여기까지. 편히 쉬세요.");}}]);
+    }else{state.night=false;if(!state.current&&state.nightFirst){state.current=state.nightFirst;state.nightFirst="";}persist();}
+  }
+  function render(){
+    document.body.classList.toggle("night",state.night);
+    $("modeBtn").textContent=state.night?"🌙 밤":"☀️ 아침";
+    $("queueCount").textContent=state.queue.length;
+    if(document.activeElement!==$("anchorInput"))$("anchorInput").value=state.anchor;
+    $("mainArea").classList.toggle("hidden",state.night);
+    if(state.night){
+      $("mainArea").classList.remove("hidden");
+      $("mainArea").innerHTML=`<section class="night-panel"><div style="font-size:35px;margin-bottom:12px">🌙</div><h2>오늘은 여기까지.</h2><p>내일의 첫 행동은 준비해 두었어요.</p><div style="font-weight:750;font-size:18px;line-height:1.5;margin:18px 0">${escapeHTML(state.nightFirst||"내일 아침, 작은 행동 하나부터.")}</div><button class="btn start" id="wakeBtn" style="width:100%">아침 모드로 돌아가기</button></section>`;
+      $("wakeBtn").onclick=toggleNight;return;
+    }
+    $("mainArea").innerHTML=`<section class="task-card"><div class="tag" id="cardTag">지금 할 일 1개</div><div class="task-title" id="taskTitle">${escapeHTML(state.current||"비어 있어요. 잠깐 쉬어도 괜찮아요.")}</div><div class="hint">${state.current?"완벽하게 말고, 일단 시작해 봐요.":"아래에 생각 하나를 던지면 여기 표시할게요."}</div><div class="timer ${state.timerEnd?"":"hidden"}" id="timerDisplay">05:00</div><div class="progress ${state.timerEnd?"":"hidden"}" id="timerProgress"><span id="timerBar"></span></div></section>
+    <section class="actions" id="actions"><button class="btn done" id="doneBtn" ${state.current?"":"disabled"}>✓ 완료</button><button class="btn start" id="timerBtn" ${state.current?"":"disabled"}>${state.timerEnd?"Ⅱ 일시정지":"⏱ 5분만 하기"}</button><button class="btn defer" id="deferBtn" ${state.current?"":"disabled"}>💤 내일로 넘기기 · 뇌 끄기</button></section>`;
+    $("doneBtn").onclick=()=>{if(state.current){toast("완료! 다음 한 가지만 볼게요.");nextTask();}};
+    $("timerBtn").onclick=startTimer;
+    $("deferBtn").onclick=deferTask;
+    if(state.timerEnd)renderTimer();
+  }
+  $("anchorInput").addEventListener("input",e=>{state.anchor=e.target.value;try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}});
+  $("dumpForm").addEventListener("submit",e=>{e.preventDefault();const input=$("dumpInput");if(input.value.trim()){addToQueue(input.value);input.value="";}});
+  $("modeBtn").onclick=toggleNight;$("queueBtn").onclick=showQueue;$("morningBtn").onclick=morningCheck;
+  $("modalBg").addEventListener("click",e=>{if(e.target===$("modalBg"))closeModal();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.timerEnd){if(remaining()<=0)timerFinished();else{if(tick)clearInterval(tick);tick=setInterval(()=>{if(remaining()<=0)timerFinished();else renderTimer();},250);renderTimer();}}});
+  if(state.timerEnd){if(remaining()<=0){state.timerEnd=null;state.timerTask=null;persist();setTimeout(timerFinished,0);}else{tick=setInterval(()=>{if(remaining()<=0)timerFinished();else renderTimer();},250);}}
+  render();
+  if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
+</script>
+</body>
+</html>
