@@ -1,39 +1,29 @@
 
-const CACHE = "one-thing-v3";
+const CACHE_NAME = "one-thing-v4";
 
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png"
-];
-
-// 새 서비스 워커 설치 및 즉시 활성화
+// 서비스 워커 설치
 self.addEventListener("install", event => {
-  event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(self.skipWaiting());
 });
 
-// 이전 캐시 삭제
+// 기존 캐시 삭제 및 즉시 적용
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys()
-      .then(keys =>
-        Promise.all(
-          keys
-            .filter(key => key !== CACHE)
-            .map(key => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+
+      await Promise.all(
+        keys
+          .filter(key => key !== CACHE_NAME)
+          .map(key => caches.delete(key))
+      );
+
+      await self.clients.claim();
+    })()
   );
 });
 
-// 최신 파일 우선 가져오기
+// 파일 요청 처리
 self.addEventListener("fetch", event => {
   const request = event.request;
 
@@ -41,42 +31,63 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
 
-  // HTML 문서는 항상 네트워크 우선
-  if (
+  // 외부 사이트 요청은 건드리지 않음
+  if (url.origin !== self.location.origin) return;
+
+  const isHTML =
     request.mode === "navigate" ||
     url.pathname.endsWith(".html") ||
-    url.pathname.endsWith("/")
-  ) {
+    url.pathname.endsWith("/");
+
+  if (isHTML) {
+    // HTML은 항상 최신 네트워크 파일 우선
     event.respondWith(
-      fetch(request)
-        .then(response => {
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+
+        try {
+          const response = await fetch(
+            new Request(request, { cache: "no-store" })
+          );
+
           if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache =>
-              cache.put(request, copy)
-            );
+            await cache.put(request, response.clone());
           }
+
           return response;
-        })
-        .catch(() => caches.match(request)
-          .then(cached => cached || caches.match("./index.html"))
-        )
+
+        } catch (error) {
+          return (
+            await cache.match(request) ||
+            Response.error()
+          );
+        }
+      })()
     );
+
     return;
   }
 
-  // 이미지, 아이콘 등은 캐시 우선
+  // 이미지 및 기타 파일은 캐시 우선
   event.respondWith(
-    caches.match(request).then(cached =>
-      cached || fetch(request).then(response => {
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+
+      if (cached) return cached;
+
+      try {
+        const response = await fetch(request);
+
         if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache =>
-            cache.put(request, copy)
-          );
+          await cache.put(request, response.clone());
         }
+
         return response;
-      })
-    )
+
+      } catch (error) {
+        return Response.error();
+      }
+    })()
   );
 });
